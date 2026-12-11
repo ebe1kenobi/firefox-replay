@@ -73,6 +73,7 @@ const FTProject = {
       version: '2.0',
       name: String(o.name || 'Projet importé'),
       url: String(o.url || ''),
+      stopOnFailure: !!o.stopOnFailure,
       tests: tests.length ? tests : [this.newTest('Test 1')],
       suites,
       urls: Array.isArray(o.urls) ? o.urls.map(String) : [],

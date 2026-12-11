@@ -67,6 +67,13 @@ présent, on choisit entre le remplacer et en faire une copie). En haut du proje
 **Importer des tests…** (ajoute les tests d'un `.side` à ce projet), **Exporter** (en `.side`), **Supprimer**.
 Dans la liste des projets, le bouton **✕** d'une ligne (visible au survol, et sur le projet chargé) supprime ce
 projet sans avoir à le charger ; il est aussi retiré des scénarios qui l'utilisaient (une confirmation les cite).
+Le triangle **▸** devant un projet déplie la liste de ses tests : un clic sur un test le charge (avec son projet),
+les boutons **↑ ↓** le déplacent (c'est l'ordre de « Tous les tests »), et une pastille montre son dernier résultat.
+
+**S'arrêter à la première erreur** (case à côté de « ▶▶ Tous les tests », propre à chaque projet) : dès qu'un test
+échoue, les tests suivants du projet ne sont pas lancés ; le bilan les compte comme « non lancés ». Une commande
+`verify…` en échec compte comme une erreur. Pendant un scénario, la case du projet arrête ce projet, et celle du
+scénario décide s'il passe au projet suivant.
 Tout est sauvegardé automatiquement dans le navigateur.
 
 Un **scénario** enchaîne plusieurs projets et les lance d'un coup. Dans la navigation, mode Scénarios :

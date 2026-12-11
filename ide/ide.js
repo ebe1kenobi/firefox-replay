@@ -150,6 +150,7 @@ function renderTests() {
   $('projTitle').textContent = project.name;
   $('projTitle').title = project.name;
   $('baseUrl').value = project.url || '';
+  $('stopOnFailure').checked = !!project.stopOnFailure;
   document.title = 'Replay — ' + project.name;
   renderUrlOverride();
   renderNav();
@@ -711,11 +712,16 @@ async function prepareRun() {
 
 // Lance les tests à la suite dans le projet courant ; renvoie [[test, résultat], ...].
 // Les variables passent d'un test au suivant, et d'un projet au suivant dans un scénario.
-async function runTestList(tests, from, vars) {
+async function runTestList(tests, from, vars, stopOnFailure) {
   const results = [];
   let carry = vars || {};
   for (const t of tests) {
     if (batchStop) break;
+    const last = results[results.length - 1];
+    if (stopOnFailure && last && !last[1].passed) {
+      log('warn', 'Arrêt à la première erreur : ' + (tests.length - results.length) + ' test(s) suivant(s) non lancé(s).');
+      break;
+    }
     runningTestId = t.id;
     statuses.set(t.id, new Map());
     if (t.id !== currentTestId) {
@@ -734,6 +740,7 @@ async function runTestList(tests, from, vars) {
       r = { passed: false, stopped: true };
     }
     results.push([t, r]);
+    renderNav();
     if (r.stopped) { batchStop = true; break; }
   }
   runningTestId = null;
@@ -743,7 +750,9 @@ async function runTestList(tests, from, vars) {
 function testsSummary(results, total) {
   const ok = results.filter(([, r]) => r.passed).length;
   const failed = results.filter(([, r]) => !r.passed && !r.stopped).map(([t]) => t.name);
-  return { ok, failed, text: ok + '/' + total + ' test(s) réussi(s)' + (failed.length ? ' — échecs : ' + failed.join(', ') : '') };
+  const notRun = total - results.length;
+  return { ok, failed, text: ok + '/' + total + ' test(s) réussi(s)' + (failed.length ? ' — échecs : ' + failed.join(', ') : '') +
+    (notRun > 0 ? ' — ' + notRun + ' non lancé(s)' : '') };
 }
 
 async function runBatch(fn, runName, withProject) {
@@ -771,7 +780,7 @@ function runTests(tests, from) {
     // On reprend les variables de l'exécution précédente : on peut rejouer une étape ou un projet d'un scénario
     // avec les mêmes identifiants. « Vider les variables » repart de zéro.
     const start = Object.assign({}, engine.vars);
-    const results = await runTestList(tests, from, start);
+    const results = await runTestList(tests, from, start, !!p.stopOnFailure);
     if (tests.length > 1) {
       const s = testsSummary(results, tests.length);
       log(s.failed.length ? 'error' : 'ok', 'Bilan : ' + s.text);
@@ -806,7 +815,7 @@ function runScenario(scen) {
       const url = scen.url || p.url;
       engine.settings = engineSettings(url);
       log('info', '═══ Projet « ' + p.name + ' » (' + (url || 'sans URL de base') + ') ═══');
-      const results = await runTestList(p.tests.slice(), 0, vars);
+      const results = await runTestList(p.tests.slice(), 0, vars, !!p.stopOnFailure);
       vars = engine.vars;
       const s = testsSummary(results, p.tests.length);
       const ok = s.ok === p.tests.length;
@@ -1100,6 +1109,7 @@ async function switchProject(id) {
   if (id === project.id) return;
   if (busy()) { setStatusText('Impossible pendant l\'exécution.', true); return; }
   if (rec) await stopRecording();
+  if (navMode === 'projects') { expanded.add(id); saveUi(); }
   showProject(id);
 }
 
@@ -1216,11 +1226,75 @@ function renderProjectList() {
   list.textContent = '';
   for (const p of library.projects) {
     const li = el('li');
-    li.appendChild(projectRow(p, projectResults.get(p.id), [
+    const open = expanded.has(p.id);
+    const row = projectRow(p, projectResults.get(p.id), [
       smallButton('✕', 'Supprimer ce projet', () => deleteProject(p))
-    ]));
+    ]);
+    const twisty = el('span', 'twisty', open ? '▾' : '▸');
+    twisty.title = open ? 'Replier la liste des tests' : 'Afficher la liste des tests';
+    twisty.onclick = e => {
+      e.stopPropagation();
+      if (expanded.has(p.id)) expanded.delete(p.id); else expanded.add(p.id);
+      saveUi();
+      renderNav();
+    };
+    row.prepend(twisty);
+    li.appendChild(row);
+    if (open) li.appendChild(testList(p));
     list.appendChild(li);
   }
+}
+
+// État d'un test d'après les statuts de ses lignes lors de sa dernière exécution.
+function testState(t) {
+  const st = statuses.get(t.id);
+  if (!st || !st.size) return null;
+  const states = [...st.values()].map(s => s.state);
+  if (states.includes('running') || states.includes('paused')) return 'running';
+  return states.includes('failed') ? 'fail' : 'ok';
+}
+
+function testList(p) {
+  const ol = el('ol', 'tests');
+  p.tests.forEach((t, i) => {
+    const row = el('div', 'proj test' + (p === project && t.id === currentTestId ? ' current' : ''));
+    row.title = t.name;
+    row.appendChild(el('span', 'dot' + (testState(t) ? ' ' + testState(t) : '')));
+    const name = el('span', 'name', t.name);
+    name.appendChild(el('span', 'sub', t.commands.length + ' commande' + (t.commands.length > 1 ? 's' : '')));
+    row.appendChild(name);
+    const tools = el('span', 'tools');
+    tools.append(
+      smallButton('↑', 'Monter ce test', () => moveTest(p, i, -1)),
+      smallButton('↓', 'Descendre ce test', () => moveTest(p, i, 1)));
+    row.appendChild(tools);
+    row.onclick = () => openTest(p, t);
+    const li = el('li');
+    li.appendChild(row);
+    ol.appendChild(li);
+  });
+  return ol;
+}
+
+async function openTest(p, t) {
+  if (busy()) { setStatusText('Impossible pendant l\'exécution.', true); return; }
+  if (p !== project) {
+    if (rec) await stopRecording();
+    showProject(p.id);
+  }
+  switchTest(t.id);
+}
+
+// L'ordre des tests est celui de « Tous les tests » ; les suites .side suivent le même ordre.
+function moveTest(p, i, delta) {
+  if (busy()) { setStatusText('Impossible pendant l\'exécution.', true); return; }
+  const j = i + delta;
+  if (j < 0 || j >= p.tests.length) return;
+  p.tests.splice(j, 0, p.tests.splice(i, 1)[0]);
+  const order = new Map(p.tests.map((t, k) => [t.id, k]));
+  for (const s of p.suites) s.tests.sort((a, b) => (order.get(a) ?? 1e9) - (order.get(b) ?? 1e9));
+  save();
+  if (p === project) renderTests(); else renderNav();
 }
 
 function renderScenarioList() {
@@ -1430,6 +1504,7 @@ function bindUi() {
   $('btnRun').onclick = () => runTests([currentTest()], 0);
   $('btnRunFrom').onclick = () => runTests([currentTest()], Math.max(0, sel.focus));
   $('btnRunAll').onclick = () => runTests(project.tests.slice(), 0);
+  $('stopOnFailure').addEventListener('change', e => { project.stopOnFailure = e.target.checked; save(); });
   $('btnPause').onclick = () => (engine.state === 'paused' ? engine.resume() : engine.pause());
   $('btnStep').onclick = () => engine.step();
   $('btnStop').onclick = () => { batchStop = true; engine.stop(); };
