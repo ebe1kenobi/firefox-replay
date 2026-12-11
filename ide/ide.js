@@ -715,6 +715,10 @@ async function prepareRun() {
 async function runTestList(tests, from, vars, stopOnFailure) {
   const results = [];
   let carry = vars || {};
+  // Les résultats précédents de tous les tests à jouer disparaissent dès le lancement, pas test par test.
+  for (const t of tests) statuses.delete(t.id);
+  renderTable();
+  renderNav();
   for (const t of tests) {
     if (batchStop) break;
     const last = results[results.length - 1];
@@ -801,6 +805,11 @@ function runScenario(scen) {
   if (!projects.length) { setStatusText('Ce scénario ne contient aucun projet.', true); return; }
   const states = [];
   scenarioResults.set(scen.id, states);
+  for (const p of projects) {
+    projectResults.delete(p.id);
+    for (const t of p.tests) statuses.delete(t.id);
+  }
+  renderNav();
   return runBatch(async () => {
     log('info', '▶▶ Scénario « ' + scen.name + ' » : ' + projects.length + ' projet(s)' +
       (scen.url ? ' — URL du scénario ' + scen.url + ', qui remplace celle de chaque projet' : ''));
