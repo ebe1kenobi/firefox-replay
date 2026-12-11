@@ -39,6 +39,16 @@
 
 * { box-sizing: border-box; }
 html, body { height: 100%; }
+/* La mise en page suit la largeur de l'outil lui-même, pas celle de la fenêtre :
+   en mode bookmarklet, il n'occupe qu'une partie de l'écran. */
+#replayRoot {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  container: replay / inline-size;
+}
 body {
   margin: 0;
   font: 13px/1.4 system-ui, sans-serif;
@@ -212,10 +222,10 @@ ol.tests { list-style: none; margin: 0 0 6px 22px; padding: 0 0 0 6px; border-le
 #sideCol .logbox { flex: 1 1 auto; min-height: 0; }
 #sideCol .log { flex: 1 1 auto; }
 #sideCol .logbox.detached { flex: 0 0 auto; }
-@media (max-width: 1200px) {
+@container replay (max-width: 1200px) {
   #nav { flex-basis: 230px; }
 }
-@media (max-width: 900px) {
+@container replay (max-width: 900px) {
   /* Trop étroit pour deux colonnes : on empile, et c'est la zone du projet qui défile. */
   #main { overflow-y: auto; }
   #workspace { flex-direction: column; flex: 0 0 auto; }

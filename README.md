@@ -227,10 +227,45 @@ quand une commande échoue (libellé `ECHEC`). Les captures n'encombrent pas la 
   en ligne les bloque (ce n'est pas le cas de Moodle par défaut).
 - Les événements rejoués sont simulés (non « de confiance ») : un code qui vérifie `event.isTrusted` les refuse.
 
+## Mode bookmarklet (sans extension)
+
+Là où les extensions sont interdites, le même outil existe en un seul fichier JavaScript :
+**`dist/replay-bookmarklet.js`**. Exécuté dans une page (par exemple collé dans le champ de votre bookmarklet
+qui charge du JavaScript), il remplace la page par :
+
+- **à gauche**, l'outil, identique à celui de l'extension (projets, scénarios, enregistrement, rejeu, éditeur, journal) ;
+- **à droite**, une **iframe** qui recharge la page où l'on était ; c'est là que les tests s'exécutent.
+
+Le séparateur entre les deux se déplace à la souris ; **Quitter Replay** revient à la page testée.
+
+Différences avec l'extension :
+
+- **Stockage** : projets, scénarios et réglages sont gardés dans le navigateur **pour ce site seulement**
+  (`localStorage`), et séparément de l'extension. Pour passer de l'un à l'autre : **Exporter** puis **Ouvrir un fichier…**.
+- **Site testé** : l'iframe ne peut piloter que des pages **du même site** que la page de départ ; un lien vers un
+  autre site sort du périmètre.
+- **Clic droit** pendant l'enregistrement : un menu Replay est dessiné dans la page, avec les mêmes choix.
+- **Captures** : une page ne peut pas se photographier elle-même. **Activer les captures** (barre du haut) demande
+  l'autorisation de partager l'écran ; ensuite chaque `screenshot` enregistre l'image partagée (tout l'écran ou
+  toute la fenêtre choisis, pas seulement la page). Sans autorisation, les `screenshot` sont ignorés avec un message,
+  sans faire échouer le test. Les fichiers arrivent dans Téléchargements, sans sous-dossiers : le chemin devient le
+  nom (`Replay - Projet - date - 001 - … .png`).
+- **Pas de journal détaché**, et le suivi AJAX ne voit que les requêtes lancées après le chargement de chaque page
+  (l'attente sur `M.util.pending_js` et `jQuery.active` reste complète).
+
+Le fichier est **généré** à partir des sources de l'extension : après toute modification, le reconstruire avec
+
+```bash
+node bookmarklet/build.js
+```
+
+Seul `bookmarklet/shim.js` est propre au bookmarklet : il fournit à l'outil la même API `browser` que Firefox,
+construite autour de l'iframe (stockage, messages entre l'outil et la page, navigation, requêtes, téléchargements).
+
 ## Empaqueter
 
 ```bash
-npx web-ext@7.12.0 build --source-dir . --ignore-files test exemples
+npx web-ext@7.12.0 build --source-dir . --ignore-files test exemples bookmarklet dist
 ```
 
 (Avec Node 18.12, la dernière version de web-ext ne démarre pas ; la version 7 fonctionne.)
@@ -257,3 +292,4 @@ python -m http.server 8765 --bind 127.0.0.1
 - `ide/commands.js` : catalogue et aide des commandes.
 - `ide/project.js` : format `.side`, bibliothèque de projets et scénarios.
 - `ide/ide.*` : fenêtre de l'outil ; `ide/log.*` : journal détaché.
+- `bookmarklet/shim.js` : amorce du mode bookmarklet ; `bookmarklet/build.js` assemble `dist/replay-bookmarklet.js`.

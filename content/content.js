@@ -90,6 +90,7 @@
     if (picking || !recording || !e.isTrusted || e.button !== 0) return;
     const t = e.target;
     if (!t || t.nodeType !== 1) return;
+    if (t.closest('[data-replay-menu]')) return;
     flushEdit();
     if (t.closest('select') || t.localName === 'option') return;
     if (isTextInput(t) || t.isContentEditable) return;
@@ -167,15 +168,92 @@
   function contextRecord(msg) {
     let el = null;
     try { el = browser.menus.getTargetElement(msg.elementId); } catch (e) { el = null; }
+    recordOn(msg.command, el);
+  }
+
+  function recordOn(c, el) {
     if (!el) return;
     if (el.nodeType !== 1) el = el.parentElement;
-    const c = msg.command;
     let value = '';
     if (c === 'waitForText' || c === 'assertText' || c === 'verifyText') value = textOf(el);
     else if (c === 'storeText') value = 'texte';
     else if (c === 'assertValue') value = el.value == null ? '' : el.value;
     if (c === 'click') el = clickTarget(el);
     record(c, el, value);
+  }
+
+  // Sans extension (bookmarklet), pas de menu du navigateur : on dessine le même menu dans la page.
+  const MENU_ITEMS = [
+    ['waitForElementVisible', 'Attendre : élément visible'],
+    ['waitForElementPresent', 'Attendre : élément présent'],
+    ['waitForText', 'Attendre : texte de l\'élément'],
+    ['assertText', 'Vérifier (assert) : texte'],
+    ['verifyText', 'Vérifier (verify, non bloquant) : texte'],
+    ['assertElementPresent', 'Vérifier : élément présent'],
+    ['assertValue', 'Vérifier : valeur du champ'],
+    ['storeText', 'Stocker le texte dans une variable'],
+    ['click', 'Clic (forcer l\'enregistrement)'],
+    null,
+    ['waitForAjax', 'Attendre la fin des chargements AJAX'],
+    ['pause', 'Pause 1 s']
+  ];
+  let pageMenu = null;
+
+  function closePageMenu() {
+    if (pageMenu) { pageMenu.remove(); pageMenu = null; }
+  }
+
+  function openPageMenu(e) {
+    closePageMenu();
+    const target = e.target.nodeType === 1 ? e.target : e.target.parentElement;
+    const doc = document;
+    const menu = doc.createElement('div');
+    menu.setAttribute('data-replay-menu', '');
+    menu.style.cssText = 'position:fixed;z-index:2147483647;background:#fff;color:#1c1c22;border:1px solid #888;' +
+      'border-radius:6px;box-shadow:0 4px 16px rgba(0,0,0,.25);font:13px system-ui,sans-serif;padding:4px 0;min-width:260px;';
+    const title = doc.createElement('div');
+    title.textContent = 'Replay';
+    title.style.cssText = 'padding:4px 12px;font-weight:600;color:#1f5fa8;';
+    menu.appendChild(title);
+    for (const item of MENU_ITEMS) {
+      const row = doc.createElement('div');
+      if (!item) { row.style.cssText = 'border-top:1px solid #ddd;margin:4px 0;'; menu.appendChild(row); continue; }
+      row.textContent = item[1];
+      row.style.cssText = 'padding:4px 12px;cursor:pointer;';
+      row.onmouseenter = () => { row.style.background = '#dbe8fb'; };
+      row.onmouseleave = () => { row.style.background = ''; };
+      row.addEventListener('mousedown', ev => { ev.preventDefault(); ev.stopPropagation(); }, true);
+      row.addEventListener('click', ev => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closePageMenu();
+        const c = item[0];
+        if (c === 'waitForAjax' || c === 'pause') {
+          send({ type: 'record', cmd: { command: c, target: c === 'pause' ? '1000' : '', targets: [], value: '' } });
+        } else {
+          recordOn(c, target);
+        }
+      }, true);
+      menu.appendChild(row);
+    }
+    (doc.body || doc.documentElement).appendChild(menu);
+    const w = window.innerWidth, h = window.innerHeight, r = menu.getBoundingClientRect();
+    menu.style.left = Math.max(0, Math.min(e.clientX, w - r.width - 4)) + 'px';
+    menu.style.top = Math.max(0, Math.min(e.clientY, h - r.height - 4)) + 'px';
+    pageMenu = menu;
+  }
+
+  if (!browser.menus) {
+    window.addEventListener('contextmenu', e => {
+      if (!recording || picking) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openPageMenu(e);
+    }, true);
+    window.addEventListener('mousedown', e => {
+      if (pageMenu && !pageMenu.contains(e.target)) closePageMenu();
+    }, true);
+    window.addEventListener('keydown', e => { if (e.key === 'Escape') closePageMenu(); }, true);
   }
 
   try {

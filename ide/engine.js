@@ -344,7 +344,8 @@ class FTEngine {
       const file = await this.adapter.screenshot({
         label, mode, command, test: this.testName || '', line: pc >= 0 ? pc + 1 : null
       });
-      this.hooks.log('info', 'Capture enregistrée : ' + file);
+      if (file) this.hooks.log('info', 'Capture enregistrée : ' + file);
+      else this.hooks.log('warn', 'Capture ignorée : les captures ne sont pas activées.');
     } catch (e) {
       if (label !== 'ECHEC') throw new FTCmdError('Capture impossible : ' + e.message);
       this.hooks.log('warn', 'Capture de l\'échec impossible : ' + e.message);

@@ -2,6 +2,10 @@
 
 const $ = id => document.getElementById(id);
 
+// Extension Firefox, ou fichier chargé par un bookmarklet (voir bookmarklet/), qui fournit la même API `browser`.
+const ENV = window.REPLAY_ENV || { kind: 'extension' };
+const BOOKMARKLET = ENV.kind === 'bookmarklet';
+
 const DEFAULT_SETTINGS = {
   timeout: 30000,
   autoWait: true,
@@ -553,6 +557,11 @@ async function activeTab() {
 
 async function updateTargetInfo() {
   const tab = await activeTab();
+  if (BOOKMARKLET) {
+    $('targetInfo').textContent = tab ? 'Page testée (à droite) : « ' + (tab.title || tab.url) + ' »' : 'Page testée : chargement…';
+    $('targetInfo').title = tab ? tab.url : '';
+    return;
+  }
   $('targetInfo').textContent = tab
     ? 'Onglet cible : « ' + (tab.title || tab.url) + ' » — cliquez dans une autre fenêtre Firefox pour changer de cible'
     : 'Aucune fenêtre Firefox ouverte : ouvrez la page à tester.';
@@ -668,7 +677,11 @@ function newShotRun(name, withProject) {
 async function captureScreenshot(info) {
   if (!shotRun) shotRun = newShotRun(project.name, false);
   let dataUrl = null;
-  if (info.mode !== 'visible') {
+  // Bookmarklet : pas de capture d'onglet, seulement le partage d'écran autorisé par l'utilisateur.
+  if (BOOKMARKLET) {
+    dataUrl = await ENV.capture();
+    if (!dataUrl) return null;
+  } else if (info.mode !== 'visible') {
     try {
       const size = await browser.tabs.sendMessage(runTabId, { type: 'shotPrepare' }, { frameId: 0 });
       // Au-delà d'environ 40 mégapixels Firefox refuse l'image : on réduit l'échelle.
@@ -1599,6 +1612,7 @@ function bindUi() {
   };
   $('btnClearLog').onclick = clearLog;
   $('btnDetach').onclick = toggleLogWindow;
+  if (BOOKMARKLET) $('btnDetach').hidden = true;
   browser.windows.onRemoved.addListener(id => {
     if (id !== logWindowId) return;
     logWindowId = null;
