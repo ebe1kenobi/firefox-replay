@@ -3,7 +3,7 @@
 //
 // Premier clic : choisir le fichier sur le disque ; il est lancé et gardé dans le navigateur (pour ce site).
 // Clics suivants : la copie gardée est proposée ; « Annuler » permet d'en choisir une plus récente.
-(function () {
+javascript:(function () {
   var K = 'replay:code';
   function run(code) { (0, eval)(code); }
   function pick() {

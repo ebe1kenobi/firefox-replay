@@ -36,7 +36,8 @@ new Function(sources.content);
 const loader = read('bookmarklet/charger-replay.js')
   .split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n')
   .replace(/\/\*[\s\S]*?\*\//g, '')
-  .split('\n').map(l => l.trim()).filter(Boolean).join(' ');
+  .split('\n').map(l => l.trim()).filter(Boolean).join(' ')
+  .replace(/^javascript:/, '');
 new Function(loader);
 if (/%/.test(loader)) throw new Error('charger-replay.js : « % » serait mal lu dans une adresse javascript:');
 fs.writeFileSync(path.join(__dirname, 'charger-replay.txt'), 'javascript:' + loader + '\n');
