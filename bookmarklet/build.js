@@ -32,6 +32,15 @@ new Function(out);
 new Function(sources.panel);
 new Function(sources.content);
 
+// Le bookmarklet qui charge ce fichier, sur une seule ligne (adresse du marque-page).
+const loader = read('bookmarklet/charger-replay.js')
+  .split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n')
+  .replace(/\/\*[\s\S]*?\*\//g, '')
+  .split('\n').map(l => l.trim()).filter(Boolean).join(' ');
+new Function(loader);
+if (/%/.test(loader)) throw new Error('charger-replay.js : « % » serait mal lu dans une adresse javascript:');
+fs.writeFileSync(path.join(__dirname, 'charger-replay.txt'), 'javascript:' + loader + '\n');
+
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
 fs.writeFileSync(path.join(root, 'dist', 'replay-bookmarklet.js'), out);
 console.log('dist/replay-bookmarklet.js : ' + Math.round(out.length / 1024) + ' Ko');

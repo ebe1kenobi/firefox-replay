@@ -238,6 +238,16 @@ qui charge du JavaScript), il remplace la page par :
 
 Le séparateur entre les deux se déplace à la souris ; **Quitter Replay** revient à la page testée.
 
+**Le bookmarklet fourni** (`bookmarklet/charger-replay.txt`, une seule ligne qui commence par `javascript:`) :
+créer un marque-page et coller cette ligne comme **adresse**. Sur la page à tester :
+
+- au premier clic, il demande de choisir `dist/replay-bookmarklet.js` sur le disque, le lance, et en garde une copie
+  dans le navigateur pour ce site ;
+- aux clics suivants, il propose de relancer la copie gardée (avec son nom et sa date) ; **Annuler** permet de choisir
+  un fichier plus récent, par exemple après une mise à jour.
+
+La version lisible est `bookmarklet/charger-replay.js` ; `node bookmarklet/build.js` régénère la ligne.
+
 Différences avec l'extension :
 
 - **Stockage** : projets, scénarios et réglages sont gardés dans le navigateur **pour ce site seulement**
